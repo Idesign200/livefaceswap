@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#090a0f" />
+  <title>FaceStudio AI · Real Wan Render</title>
+  <style>
+    :root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#090a0f;color:#fafafa}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 80% 0,#241a40,transparent 35%),#090a0f}.shell{max-width:1180px;margin:auto;padding:24px}.top{display:flex;justify-content:space-between;align-items:center;padding-bottom:18px;border-bottom:1px solid #ffffff18}.brand{font-size:18px;font-weight:800}.brand span{color:#a78bfa}.hero{padding:32px 0}.hero h1{font-size:clamp(32px,5vw,56px);letter-spacing:-.05em;margin:8px 0}.hero p{color:#a1a1aa;max-width:720px;line-height:1.6}.grid{display:grid;grid-template-columns:1fr 360px;gap:16px}.card{background:#14151ef2;border:1px solid #ffffff18;border-radius:16px;padding:18px}.drop{display:block;border:1px dashed #ffffff2d;border-radius:10px;padding:14px;margin:10px 0}.drop span{display:block;font-size:12px;color:#a1a1aa;margin-top:5px}.drop input{display:block;width:100%;margin-top:10px}.camera{width:100%;aspect-ratio:16/9;object-fit:contain;background:#050507;border-radius:10px;margin-top:10px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}button{min-height:42px;border:1px solid #ffffff20;border-radius9px;border-radius:9px;padding:10px 14px;background:#ffffff0b;color:white;font-weight:700;cursor:pointer}button.primary{border:0;background:linear-gradient(110deg,#7c3aed,#4f46e5)}button:disabled{opacity:.45;cursor:not-allowed}.mode{display:flex;gap:8px}.mode label{flex:1;border:1px solid #ffffff18;border-radius9px;border-radius:9px;padding:12px;font-size:12px}.pill{font-size:11px;border-radius:999px;padding:5px 8px;background:#27272a}.pill.ok{background:#064e3b;color:#a7f3d0}.pill.bad{background:#4c0519;color:#fecdd3}.status{border:1px solid #ffffff14;border-radius11px;border-radius:11px;padding:13px;margin-top12px;margin-top:12px}.row{display:flex;justify-content:space-between;gap:8px}.muted,.tiny{color:#a1a1aa;font-size12px;font-size:12px;line-height1.5;line-height:1.5}.alert{border:1px solid #8b5cf633;background:#8b5cf612;border-radius10px;padding12px;font-size12px;color:#ddd6fe;line-height1.55}.hidden{display:none!important}video.result{width:100%;border-radius10px;margin-top12px;background:#000}.bar{height:3px;background:#ffffff14;border-radius999px;margin:10px 0;overflow:hidden}.bar i{display:block;width:35%;height:100%;background:#a78bfa;animation:pulse 1.2s infinite}@keyframes pulse{from{transform:translateX(-120%)}to{transform:translateX(360%)}}@media(max-width:850px){.grid{grid-template-columns:1fr}.shell{padding:16px}}
+  </style>
+</head>
+<body>
+<main class="shell">
+  <header class="top"><div class="brand">◉ FaceStudio <span>AI</span></div><div class="tiny">Wan2.2 Animate · Batch Render</div></header>
+  <section class="hero"><div class="tiny" style="color:#a78bfa;text-transform:uppercase">Real GPU video inference</div><h1>Identity replacement<br/>with Wan2.2 Animate</h1><p>Upload a source video and a consented reference image. The worker will run the official Wan2.2 preprocessing and Animate-14B CLI. No fake completed render is shown.</p></section>
+  <div class="grid">
+    <section class="card">
+      <h3>Source and identity</h3>
+      <label class="drop">Source video<span>MP4, MOV, MKV or WebM. The original input is normalized by FFmpeg.</span><input id="video" type="file" accept="video/mp4,video/quicktime,video/x-matroska,video/webm" /></label>
+      <div class="actions"><button id="cameraStart">Start camera</button><button id="record" disabled>Record</button><button id="recordStop" class="hidden">Use recording</button></div>
+      <video id="preview" class="camera" autoplay muted playsinline></video>
+      <label class="drop">Reference identity image<span>Use only an identity you are authorized to use.</span><input id="reference" type="file" accept="image/jpeg,image/png,image/webp" /></label>
+      <div class="mode"><label><input type="radio" name="mode" value="replace" checked /> Full-person replacement</label><label><input type="radio" name="mode" value="animate" /> Character animation</label></div>
+      <div class="alert" style="margin-top:12px">Wan2.2 is a batch video model, not low-latency webcam synthesis. Rendering can take long and requires a compatible CUDA GPU and downloaded model weights.</div>
+      <div class="actions"><button id="submit" class="primary">Submit real render</button></div>
+      <p id="message" class="tiny" role="status">Checking worker…</p>
+    </section>
+    <aside class="card">
+      <h3>Inference worker</h3>
+      <div class="status"><div class="row"><b>Wan2.2 Animate 14B</b><span id="pill" class="pill">Checking</span></div><p id="workerNote" class="tiny">No status has been assumed.</p></div>
+      <div id="job" class="status hidden"><div class="row"><b id="stage">Waiting</b><span id="jobStatus" class="pill">Queued</span></div><div id="bar" class="bar"><i></i></div><p id="error" class="tiny"></p><video id="result" class="result hidden" controls></video><a id="download" class="hidden" download="facestudio-output.mp4">Download MP4</a></div>
+    </aside>
+  </div>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let stream=null, recorder=null, chunks=[], timer=null;
+  async function check() {
+    try {
+      const r=await fetch('/api/wan/capabilities',{cache:'no-store'});
+      const data=await r.json();
+      $('workerNote').textContent=`${data.accelerator||'Unknown accelerator'}. ${data.note||''}`;
+      const ready=Boolean(data.configured&&data.cuda_available);
+      $('pill').textContent=ready?'Ready · CUDA':data.configured?'Configured · GPU check needed':'Not configured';
+      $('pill').className=`pill ${ready?'ok':''}`;
+      $('message').textContent=ready?'Worker ready. Submit to run Wan2.2 only.':'Worker is visible but real generation requires its Wan repository, checkpoint and CUDA setup.';
+    } catch(e) {
+      $('pill').textContent='Offline';$('pill').className='pill bad';$('workerNote').textContent=`${e.message}. WAN_API_URL or the FastAPI worker is unavailable.`;
+      $('message').textContent='Rendering service unreachable.';
+    }
+  }
+  $('cameraStart').onclick=async()=>{try{stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720}},audio:true});$('preview').srcObject=stream;$('record').disabled=false;}catch(e){$('message').textContent=`Camera unavailable: ${e.message}`}};
+  $('record').onclick=()=>{if(!stream)return;chunks=[];const mime=['video/webm;codecs=vp9,opus','video/webm','video/webm;codecs=vp8'].find(x=>MediaRecorder.isTypeSupported(x));recorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType||'video/webm'});const file=new File([blob],'camera-source.webm',{type:blob.type});const dt=new DataTransfer();dt.items.add(file);$('video').files=dt.files;$('message').textContent='Recorded source video is ready.'};recorder.start(500);$('record').classList.add('hidden');$('recordStop').classList.remove('hidden')};
+  $('recordStop').onclick=()=>{recorder?.stop();$('recordStop').classList.add('hidden');$('record').classList.remove('hidden')};
+  async function poll(id){try{const r=await fetch(`/api/wan/jobs/${id}`,{cache:'no-store'});const j=await r.json();if(!r.ok)throw new Error(j.detail||`HTTP ${r.status}`);$('stage').textContent=j.stage||j.status;$('jobStatus').textContent=j.status;$('jobStatus').className=`pill ${j.status==='succeeded'?'ok':j.status==='failed'?'bad':''}`;$('error').textContent=j.error||'';$('bar').classList.toggle('hidden',j.status==='succeeded'||j.status==='failed');if(j.status==='succeeded'&&j.output_url){const url=`/api/wan/jobs/${id}/output`;$('result').src=url;$('result').classList.remove('hidden');$('download').href=url;$('download').className='';clearInterval(timer);timer=null}if(j.status==='failed'){clearInterval(timer);timer=null}}catch(e){$('error').textContent=`Status polling failed: ${e.message}`;clearInterval(timer);timer=null}};
+  $('submit').onclick=async()=>{const video=$('video').files[0],reference=$('reference').files[0];if(!video||!reference){$('message').textContent='Choose both a source video and a reference image.';return}const fd=new FormData();fd.append('video',video);fd.append('reference',reference);fd.append('mode',document.querySelector('input[name="mode"]:checked').value);$('submit').disabled=true;$('job').classList.remove('hidden');$('bar').classList.remove('hidden');$('result').classList.add('hidden');$('download').className='hidden';try{const r=await fetch('/api/wan/jobs',{method:'POST',body:fd});const j=await r.json();if(!r.ok)throw new Error(j.detail||`HTTP ${r.status}`);$('message').textContent=`Job ${j.id} accepted; waiting for actual Wan output.`;$('jobStatus').textContent=j.status;timer=setInterval(()=>poll(j.id),2000);await poll(j.id)}catch(e){$('jobStatus').textContent='Failed';$('jobStatus').className='pill bad';$('error').textContent=e.message;$('bar').classList.add('hidden');$('message').textContent='Could not submit render.'}finally{$('submit').disabled=false}};
+  addEventListener('beforeunload',()=>stream?.getTracks().forEach(t=>t.stop()));check();
+})();
+</script>
+</body>
+</html>

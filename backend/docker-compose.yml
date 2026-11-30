@@ -1,0 +1,20 @@
+services:
+  wan:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    runtime: nvidia
+    environment:
+      - WAN_REPO_DIR=/models/Wan2.2
+      - WAN_CHECKPOINT_DIR=/models/Wan2.2-Animate-14B
+      - WAN_PYTHON=/usr/local/bin/python
+      - FACESTUDIO_CORS_ORIGINS=${FACESTUDIO_CORS_ORIGINS:-*}
+    volumes:
+      - ../Wan2.2:/models/Wan2.2:ro
+      - ../Wan2.2-Animate-14B:/models/Wan2.2-Animate-14B:ro
+      - wan-data:/data
+    ports:
+      - "8000:8000"
+
+volumes:
+  wan-data:
