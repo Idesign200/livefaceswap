@@ -42,7 +42,7 @@ function parseValidBackendUrl(rawUrl: string): string {
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
-      return parsed.toString();
+      return parsed.toString().replace(/\/$/, '');
     }
     return '';
   } catch {
@@ -53,6 +53,88 @@ function parseValidBackendUrl(rawUrl: string): string {
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '12mb' }));
+
+  // Same-origin proxy for the optional FastAPI/Wan worker. Configure WAN_API_URL on
+  // the Node host; the browser never needs to expose or contact that worker directly.
+  const wanApiUrl = parseValidBackendUrl(process.env.WAN_API_URL || '');
+  app.get('/api/wan/capabilities', async (_req, res) => {
+    if (!wanApiUrl) {
+      return res.status(503).json({
+        configured: false,
+        cuda_available: false,
+        accelerator: 'Not configured',
+        note: 'Set WAN_API_URL to a running FaceStudio FastAPI/Wan worker.',
+      });
+    }
+    try {
+      const response = await fetch(`${wanApiUrl}/api/wan/capabilities`);
+      res.status(response.status).set('Cache-Control', 'no-store');
+      return res.send(Buffer.from(await response.arrayBuffer()));
+    } catch (error) {
+      return res.status(502).json({
+        configured: false,
+        cuda_available: false,
+        accelerator: 'Worker unreachable',
+        note: error instanceof Error ? error.message : 'FastAPI/Wan worker did not respond.',
+      });
+    }
+  });
+
+  app.post(
+    '/api/wan/jobs',
+    express.raw({ type: 'multipart/form-data', limit: '1gb' }),
+    async (req, res) => {
+      if (!wanApiUrl) {
+        return res.status(503).json({ detail: 'WAN_API_URL is not configured on this server.' });
+      }
+      const contentType = req.headers['content-type'];
+      if (!contentType) {
+        return res.status(400).json({ detail: 'A multipart video/reference upload is required.' });
+      }
+      try {
+        const response = await fetch(`${wanApiUrl}/api/wan/jobs`, {
+          method: 'POST',
+          headers: { 'content-type': contentType },
+          body: req.body,
+        });
+        const payload = Buffer.from(await response.arrayBuffer());
+        res.status(response.status).set('Content-Type', response.headers.get('content-type') || 'application/json');
+        return res.send(payload);
+      } catch (error) {
+        return res.status(502).json({
+          detail: error instanceof Error ? `FastAPI/Wan worker unreachable: ${error.message}` : 'FastAPI/Wan worker unreachable.',
+        });
+      }
+    }
+  );
+
+  app.get('/api/wan/jobs/:jobId', async (req, res) => {
+    if (!wanApiUrl) return res.status(503).json({ detail: 'WAN_API_URL is not configured.' });
+    try {
+      const response = await fetch(`${wanApiUrl}/api/wan/jobs/${encodeURIComponent(req.params.jobId)}`);
+      res.status(response.status).set('Content-Type', response.headers.get('content-type') || 'application/json');
+      return res.send(Buffer.from(await response.arrayBuffer()));
+    } catch (error) {
+      return res.status(502).json({ detail: 'FastAPI/Wan worker unreachable.' });
+    }
+  });
+
+  app.get('/api/wan/jobs/:jobId/output', async (req, res) => {
+    if (!wanApiUrl) return res.status(503).json({ detail: 'WAN_API_URL is not configured.' });
+    try {
+      const response = await fetch(`${wanApiUrl}/api/wan/jobs/${encodeURIComponent(req.params.jobId)}/output`);
+      if (!response.ok) {
+        res.status(response.status).set('Content-Type', response.headers.get('content-type') || 'application/json');
+        return res.send(Buffer.from(await response.arrayBuffer()));
+      }
+      res.status(200)
+        .set('Content-Type', 'video/mp4')
+        .set('Content-Disposition', `attachment; filename="facestudio-${req.params.jobId}.mp4"`);
+      return res.send(Buffer.from(await response.arrayBuffer()));
+    } catch (error) {
+      return res.status(502).json({ detail: 'FastAPI/Wan worker unreachable.' });
+    }
+  });
 
   app.get('/api/inference/capabilities', async (_req, res) => {
     const configuredUrl = parseValidBackendUrl(
