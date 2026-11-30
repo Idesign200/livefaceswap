@@ -15,13 +15,16 @@ function parseBackendUrl(rawUrl: string): string {
   if (!value) return '';
   try {
     const url = new URL(value);
-    if (url.protocol === 'http:' || url.protocol === 'https:') return url.toString().replace(/\/$/, '');
+    if (url.protocol === 'http:' || url.protocol === 'https:') {
+      return url.toString().replace(/\/$/, '');
+    }
   } catch {}
   return '';
 }
 
 async function startServer() {
   const app = express();
+  app.disable('x-powered-by');
   app.use(express.json({ limit: '24mb' }));
 
   const wanApiUrl = parseBackendUrl(process.env.WAN_API_URL || '');
@@ -39,10 +42,11 @@ async function startServer() {
       });
     }
     try {
-      const response = await fetch(`${wanApiUrl}/api/wan/capabilities`);
-      const body = Buffer.from(await response.arrayBuffer());
+      const response = await fetch(`${wanApiUrl}/api/wan/capabilities`, {
+        signal: AbortSignal.timeout(15_000),
+      });
       res.status(response.status).set('Content-Type', response.headers.get('content-type') || 'application/json');
-      return res.send(body);
+      return res.send(Buffer.from(await response.arrayBuffer()));
     } catch (error) {
       return res.status(502).json({
         configured: false,
@@ -54,28 +58,41 @@ async function startServer() {
     }
   });
 
-  app.post('/api/wan/jobs', express.raw({ type: 'multipart/form-data', limit: '1gb' }), async (req, res) => {
-    if (!wanApiUrl) return res.status(503).json({ detail: 'WAN_API_URL is not configured on this server.' });
-    const contentType = req.headers['content-type'];
-    if (!contentType) return res.status(400).json({ detail: 'Multipart video and reference image required.' });
-    try {
-      const response = await fetch(`${wanApiUrl}/api/wan/jobs`, {
-        method: 'POST',
-        headers: { 'content-type': contentType },
-        body: req.body,
-        signal: AbortSignal.timeout(300_000),
-      });
-      res.status(response.status).set('Content-Type', response.headers.get('content-type') || 'application/json');
-      return res.send(Buffer.from(await response.arrayBuffer()));
-    } catch (error) {
-      return res.status(502).json({
-        detail: error instanceof Error ? `Wan worker unreachable: ${error.message}` : 'Wan worker unreachable.',
-      });
+  app.post(
+    '/api/wan/jobs',
+    express.raw({ type: 'multipart/form-data', limit: '1gb' }),
+    async (req, res) => {
+      if (!wanApiUrl) {
+        return res.status(503).json({ detail: 'WAN_API_URL is not configured on this server.' });
+      }
+      const contentType = req.headers['content-type'];
+      if (!contentType?.toLowerCase().startsWith('multipart/form-data')) {
+        return res.status(400).json({ detail: 'Multipart video and reference image required.' });
+      }
+      if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+        return res.status(400).json({ detail: 'Upload body is empty.' });
+      }
+      try {
+        const response = await fetch(`${wanApiUrl}/api/wan/jobs`, {
+          method: 'POST',
+          headers: { 'content-type': contentType },
+          body: req.body,
+          signal: AbortSignal.timeout(300_000),
+        });
+        res.status(response.status).set('Content-Type', response.headers.get('content-type') || 'application/json');
+        return res.send(Buffer.from(await response.arrayBuffer()));
+      } catch (error) {
+        return res.status(502).json({
+          detail: error instanceof Error ? `Wan worker unreachable: ${error.message}` : 'Wan worker unreachable.',
+        });
+      }
     }
-  });
+  );
 
   app.get('/api/wan/jobs/:jobId', async (req, res) => {
-    if (!wanApiUrl) return res.status(503).json({ detail: 'WAN_API_URL is not configured.' });
+    if (!wanApiUrl) {
+      return res.status(503).json({ detail: 'WAN_API_URL is not configured.' });
+    }
     try {
       const response = await fetch(`${wanApiUrl}/api/wan/jobs/${encodeURIComponent(req.params.jobId)}`, {
         signal: AbortSignal.timeout(15_000),
@@ -88,9 +105,13 @@ async function startServer() {
   });
 
   app.get('/api/wan/jobs/:jobId/output', async (req, res) => {
-    if (!wanApiUrl) return res.status(503).json({ detail: 'WAN_API_URL is not configured.' });
+    if (!wanApiUrl) {
+      return res.status(503).json({ detail: 'WAN_API_URL is not configured.' });
+    }
     try {
-      const response = await fetch(`${wanApiUrl}/api/wan/jobs/${encodeURIComponent(req.params.jobId)}/output`);
+      const response = await fetch(`${wanApiUrl}/api/wan/jobs/${encodeURIComponent(req.params.jobId)}/output`, {
+        signal: AbortSignal.timeout(300_000),
+      });
       if (!response.ok) {
         res.status(response.status).set('Content-Type', response.headers.get('content-type') || 'application/json');
         return res.send(Buffer.from(await response.arrayBuffer()));
