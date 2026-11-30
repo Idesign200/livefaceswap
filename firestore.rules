@@ -1,0 +1,226 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isOwner(userId) && request.auth.token.email_verified == true;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserSettings(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'resolution', 'frameRate', 'processingQuality',
+          'darkMode', 'blendingStrength', 'faceAlignment', 'lightingAdaptation', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'preferredCameraId', 'preferredMicId', 'cameraFacing', 'resolution',
+          'frameRate', 'processingQuality', 'studioMode',
+          'darkMode', 'blendingStrength', 'faceAlignment', 'lightingAdaptation',
+          'inferenceEndpoint', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+        && (!('preferredCameraId' in data) || (data.preferredCameraId is string && data.preferredCameraId.size() <= 256))
+        && (!('preferredMicId' in data) || (data.preferredMicId is string && data.preferredMicId.size() <= 256))
+        && (!('cameraFacing' in data) || data.cameraFacing in ['user', 'environment'])
+        && data.resolution in ['480p', '720p', '1080p']
+        && data.frameRate is number && data.frameRate >= 15 && data.frameRate <= 60
+        && data.processingQuality in ['performance', 'balanced', 'high']
+        && (!('studioMode' in data) || data.studioMode in ['face-swap', 'full-human'])
+        && data.darkMode is bool
+        && data.blendingStrength is number && data.blendingStrength >= 0 && data.blendingStrength <= 100
+        && data.faceAlignment is number && data.faceAlignment >= 0 && data.faceAlignment <= 100
+        && data.lightingAdaptation is number && data.lightingAdaptation >= 0 && data.lightingAdaptation <= 100
+        && (!('inferenceEndpoint' in data) || (data.inferenceEndpoint is string && data.inferenceEndpoint.size() <= 512))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFaceReference(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'imageDataUrl', 'mimeType', 'width', 'height',
+          'qualityScore', 'consentConfirmed', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'imageDataUrl', 'mimeType', 'width', 'height',
+          'qualityScore', 'framingType', 'angle', 'subjectGroupId',
+          'consentConfirmed', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.imageDataUrl is string && data.imageDataUrl.size() >= 20 && data.imageDataUrl.size() <= 900000
+        && data.mimeType in ['image/jpeg', 'image/png', 'image/webp']
+        && data.width is number && data.width >= 32 && data.width <= 4096
+        && data.height is number && data.height >= 32 && data.height <= 4096
+        && data.qualityScore is number && data.qualityScore >= 0 && data.qualityScore <= 100
+        && (!('framingType' in data) || data.framingType in ['face', 'half-body', 'full-body'])
+        && (!('angle' in data) || data.angle in ['front', 'left', 'right', 'back'])
+        && (!('subjectGroupId' in data) || (data.subjectGroupId is string && data.subjectGroupId.size() <= 128))
+        && data.consentConfirmed == true
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVideoRecordingMeta(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'durationMs', 'resolution', 'mimeType',
+          'sizeBytes', 'faceReferenceName', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'durationMs', 'resolution', 'mimeType',
+          'sizeBytes', 'faceReferenceName', 'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.durationMs is number && data.durationMs >= 0 && data.durationMs <= 86400000
+        && data.resolution in ['480p', '720p', '1080p']
+        && data.mimeType is string && data.mimeType.size() >= 3 && data.mimeType.size() <= 80
+        && data.sizeBytes is number && data.sizeBytes >= 0 && data.sizeBytes <= 2147483648
+        && data.faceReferenceName is string && data.faceReferenceName.size() >= 1 && data.faceReferenceName.size() <= 80
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUsageStat(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'totalSwapsStarted', 'totalRecordingSeconds',
+          'totalFacesUploaded', 'lastActiveAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'totalSwapsStarted', 'totalRecordingSeconds',
+          'totalFacesUploaded', 'lastActiveAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+        && data.totalSwapsStarted is number && data.totalSwapsStarted >= 0
+        && data.totalRecordingSeconds is number && data.totalRecordingSeconds >= 0
+        && data.totalFacesUploaded is number && data.totalFacesUploaded >= 0
+        && data.lastActiveAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']);
+      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+
+      match /settings/{settingId} {
+        allow get: if isValidId(userId) && isValidId(settingId) && isOwner(userId);
+        allow list: if false;
+        allow create: if isValidId(userId) && isValidId(settingId)
+          && settingId == 'preferences'
+          && isVerifiedOwner(userId)
+          && isValidUserSettings(incoming(), userId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(settingId)
+          && settingId == 'preferences'
+          && isVerifiedOwner(userId)
+          && isValidUserSettings(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'preferredCameraId', 'preferredMicId', 'cameraFacing', 'resolution',
+            'frameRate', 'processingQuality', 'studioMode', 'outputAspect', 'autoFullBodyFrame',
+            'darkMode', 'blendingStrength', 'faceAlignment', 'lightingAdaptation',
+            'inferenceEndpoint', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(settingId) && isVerifiedOwner(userId);
+      }
+
+      match /faces/{faceId} {
+        allow get: if isValidId(userId) && isValidId(faceId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(faceId)
+          && isVerifiedOwner(userId)
+          && isValidFaceReference(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(faceId)
+          && isVerifiedOwner(userId)
+          && isValidFaceReference(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'angle', 'framingType', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(faceId) && isVerifiedOwner(userId);
+      }
+
+      match /recordings/{recordingId} {
+        allow get: if isValidId(userId) && isValidId(recordingId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(recordingId)
+          && isVerifiedOwner(userId)
+          && isValidVideoRecordingMeta(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(userId) && isValidId(recordingId)
+          && isVerifiedOwner(userId)
+          && isValidVideoRecordingMeta(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title']);
+        allow delete: if isValidId(userId) && isValidId(recordingId) && isVerifiedOwner(userId);
+      }
+
+      match /stats/{statId} {
+        allow get: if isValidId(userId) && isValidId(statId) && isOwner(userId);
+        allow list: if false;
+        allow create: if isValidId(userId) && isValidId(statId)
+          && statId == 'summary'
+          && isVerifiedOwner(userId)
+          && isValidUsageStat(incoming(), userId)
+          && incoming().lastActiveAt == request.time;
+        allow update: if isValidId(userId) && isValidId(statId)
+          && statId == 'summary'
+          && isVerifiedOwner(userId)
+          && isValidUsageStat(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().lastActiveAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'totalSwapsStarted', 'totalRecordingSeconds', 'totalFacesUploaded', 'lastActiveAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(statId) && isVerifiedOwner(userId);
+      }
+    }
+  }
+}

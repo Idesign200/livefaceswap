@@ -1,0 +1,6 @@
+{
+  "name": "FaceStudio AI",
+  "description": "Real-time AI face swapping web studio powered by on-device facial landmark tracking, WebGL2 mesh synthesis, video recording, and OBS broadcast workflows.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

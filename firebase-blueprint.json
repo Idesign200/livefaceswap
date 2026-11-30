@@ -1,0 +1,148 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile for FaceStudio AI.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Persisted camera, audio, AI engine, studio mode, and appearance preferences synchronized across devices.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "preferredCameraId": { "type": "string", "maxLength": 256 },
+        "preferredMicId": { "type": "string", "maxLength": 256 },
+        "cameraFacing": { "type": "string", "enum": ["user", "environment"] },
+        "resolution": { "type": "string", "enum": ["480p", "720p", "1080p"] },
+        "frameRate": { "type": "number" },
+        "processingQuality": { "type": "string", "enum": ["performance", "balanced", "high"] },
+        "studioMode": { "type": "string", "enum": ["face-swap", "full-human"] },
+        "darkMode": { "type": "boolean" },
+        "blendingStrength": { "type": "number" },
+        "faceAlignment": { "type": "number" },
+        "lightingAdaptation": { "type": "number" },
+        "inferenceEndpoint": { "type": "string", "maxLength": 512 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "resolution",
+        "frameRate",
+        "processingQuality",
+        "darkMode",
+        "blendingStrength",
+        "faceAlignment",
+        "lightingAdaptation",
+        "updatedAt"
+      ]
+    },
+    "FaceReference": {
+      "title": "FaceReference",
+      "description": "Private authorized face, half-body, or full-body subject reference stored for live replacement across devices.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "imageDataUrl": { "type": "string", "minLength": 20, "maxLength": 900000 },
+        "mimeType": { "type": "string", "enum": ["image/jpeg", "image/png", "image/webp"] },
+        "width": { "type": "number" },
+        "height": { "type": "number" },
+        "qualityScore": { "type": "number" },
+        "framingType": { "type": "string", "enum": ["face", "half-body", "full-body"] },
+        "angle": { "type": "string", "enum": ["front", "left", "right", "back"] },
+        "subjectGroupId": { "type": "string", "maxLength": 128 },
+        "consentConfirmed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "imageDataUrl",
+        "mimeType",
+        "width",
+        "height",
+        "qualityScore",
+        "consentConfirmed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VideoRecordingMeta": {
+      "title": "VideoRecordingMeta",
+      "description": "Private metadata for transformed video recordings saved locally in IndexedDB.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "durationMs": { "type": "number" },
+        "resolution": { "type": "string", "enum": ["480p", "720p", "1080p"] },
+        "mimeType": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "sizeBytes": { "type": "number" },
+        "faceReferenceName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "durationMs",
+        "resolution",
+        "mimeType",
+        "sizeBytes",
+        "faceReferenceName",
+        "createdAt"
+      ]
+    },
+    "UsageStat": {
+      "title": "UsageStat",
+      "description": "Per-user session usage statistics.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "totalSwapsStarted": { "type": "number" },
+        "totalRecordingSeconds": { "type": "number" },
+        "totalFacesUploaded": { "type": "number" },
+        "lastActiveAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "totalSwapsStarted",
+        "totalRecordingSeconds",
+        "totalFacesUploaded",
+        "lastActiveAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profile isolated to owner."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "User studio preferences synchronized across devices."
+    },
+    "/users/{userId}/faces/{faceId}": {
+      "schema": { "$ref": "#/entities/FaceReference" },
+      "description": "User's private reference face and full-body subject library."
+    },
+    "/users/{userId}/recordings/{recordingId}": {
+      "schema": { "$ref": "#/entities/VideoRecordingMeta" },
+      "description": "Metadata for user's private processed video recordings."
+    },
+    "/users/{userId}/stats/{statId}": {
+      "schema": { "$ref": "#/entities/UsageStat" },
+      "description": "User's FaceStudio AI usage statistics."
+    }
+  }
+}
