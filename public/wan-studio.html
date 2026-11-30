@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#090a0f" />
+  <title>FaceStudio AI · Wan Render</title>
+  <style>
+    :root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,sans-serif;background:#090a0f;color:#f4f4f5;font-synthesis:none}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 70% 0%,#21153a 0,transparent 36%),#090a0f;min-height:100vh}.shell{max-width:1180px;margin:auto;padding:28px 20px 70px}.top{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff17;padding-bottom:20px}.brand{font-weight:750;letter-spacing:-.04em;font-size:19px}.brand i{font-style:normal;color:#a78bfa}.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:.16em;color:#a78bfa}.hero{padding:38px 0 28px}.hero h1{font-size:clamp(30px,5vw,54px);line-height:1.04;letter-spacing:-.055em;margin:10px 0}.hero p,.muted{color:#a1a1aa;line-height:1.6}.card{background:#12131bd9;border:1px solid #ffffff15;border-radius:18px;padding:20px}.grid{display:grid;grid-template-columns:1.15fr .85fr;gap:16px}.section-title{font-size:14px;font-weight:650;margin:0 0 16px}.drop{display:block;border:1px dashed #ffffff30;border-radius:12px;padding:17px;margin:10px 0;cursor:pointer;background:#ffffff04}.drop span{display:block;color:#a1a1aa;font-size:12px;margin-top:5px}.drop input{display:block;width:100%;margin-top:12px;font-size:12px}.camera{width:100%;aspect-ratio:16/9;background:#08090d;border-radius:12px;object-fit:contain;margin-top:12px}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:15px}button,.primary{border:1px solid #ffffff20;background:#ffffff0b;color:#f4f4f5;border-radius:10px;padding:11px 15px;font-weight:600;cursor:pointer}button:hover{background:#ffffff17}button:disabled{opacity:.45;cursor:not-allowed}.primary{background:linear-gradient(110deg,#7c3aed,#4f46e5);border:0}.primary:hover{filter:brightness(1.13)}.mode{display:flex;gap:8px;margin:10px 0}.mode label{flex:1;padding:12px;border:1px solid #ffffff1a;border-radius:10px;font-size:12px;cursor:pointer}.mode input{accent-color:#8b5cf6}.status{margin-top:16px;border:1px solid #ffffff14;border-radius:12px;padding:14px}.status-row{display:flex;justify-content:space-between;gap:8px;align-items:center}.pill{font-size:11px;padding:5px 8px;border-radius:999px;background:#27272a;color:#d4d4d8}.pill.ok{background:#064e3b;color:#a7f3d0}.pill.bad{background:#4c0519;color:#fecdd3}.bar{height:3px;background:#ffffff14;border-radius:4px;margin-top:12px;overflow:hidden}.bar i{display:block;width:32%;height:100%;background:#a78bfa;animation:indeterminate 1.3s infinite ease-in-out}@keyframes indeterminate{0%{transform:translateX(-110%)}100%{transform:translateX(350%)}}.metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}.metric{padding:12px;background:#ffffff06;border-radius:10px}.metric b{display:block;font-size:12px}.metric small{color:#a1a1aa;font-size:11px;display:block;margin-top:5px}.alert{font-size:12px;color:#c4b5fd;background:#8b5cf612;border:1px solid #8b5cf633;border-radius:10px;padding:12px;line-height:1.55}.result{width:100%;margin-top:14px;border-radius:12px;background:#000}.url{width:100%;padding:10px;background:#090a0f;color:#e4e4e7;border:1px solid #ffffff1e;border-radius:9px;margin:8px 0}.tiny{font-size:11px;color:#71717a;line-height:1.5}.footer{margin-top:15px}.hidden{display:none!important}@media(max-width:760px){.shell{padding:18px 14px 50px}.grid{grid-template-columns:1fr}.hero{padding-top:27px}.card{padding:16px}}
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="top"><div class="brand">◉ FaceStudio <i>AI</i></div><div class="eyebrow">Wan2.2 · Batch render</div></header>
+    <section class="hero"><div class="eyebrow">Real model inference · queued video processing</div><h1>Identity replacement,<br/>powered by Wan Animate.</h1><p>Submit a source video and a consented reference image to the configured Wan2.2 Animate 14B worker. This is batch generation—not a simulated live filter.</p></section>
+    <div class="grid">
+      <section class="card">
+        <h2 class="section-title">01 · Source &amp; identity</h2>
+        <label class="drop">Source video <span>MP4, MOV, MKV or WebM. Keep original camera crop; processing may take several minutes.</span><input id="videoFile" type="file" accept="video/mp4,video/quicktime,video/x-matroska,video/webm" /></label>
+        <div class="actions"><button id="cameraStart">Start camera</button><button id="recordStart" disabled>Record source</button><button id="recordStop" class="hidden">Stop &amp; use recording</button></div><video id="cameraPreview" class="camera" autoplay muted playsinline></video>
+        <label class="drop">Reference identity image <span>Use an image you have permission to use. Full-body references improve visible-person replacement.</span><input id="referenceFile" type="file" accept="image/jpeg,image/png,image/webp" /></label>
+        <h2 class="section-title" style="margin-top:18px">02 · Wan task</h2>
+        <div class="mode"><label><input type="radio" name="mode" value="replace" checked /> Full-person replacement</label><label><input type="radio" name="mode" value="animate" /> Character animation</label></div>
+        <div class="alert">Face-only live swapping is handled by the browser engine in the main studio. Wan2.2 Animate is a video-generation model and does not provide low-latency webcam inference. Processing starts only when you submit.</div>
+        <div class="actions"><button id="submit" class="primary">Submit Wan render</button></div>
+        <p id="message" class="tiny" role="status">Checking configured inference service…</p>
+      </section>
+      <aside class="card">
+        <h2 class="section-title">Inference service</h2><label class="tiny" for="apiUrl">FastAPI base URL</label><input id="apiUrl" class="url" placeholder="http://localhost:8000" />
+        <div id="engineStatus" class="status"><div class="status-row"><b>Wan2.2 Animate 14B</b><span id="enginePill" class="pill">Checking</span></div><p id="engineNote" class="tiny">No status is assumed; this panel checks the actual backend.</p></div>
+        <div id="jobBox" class="status hidden" aria-live="polite"><div class="status-row"><b id="jobStage">Waiting</b><span id="jobPill" class="pill">Queued</span></div><div id="jobBar" class="bar"><i></i></div><p id="jobError" class="tiny"></p><video id="resultVideo" class="result hidden" controls></video><a id="download" class="tiny hidden" download="facestudio-output.mp4">Download generated video</a></div>
+        <div class="metrics"><div class="metric"><b>Generation</b><small>Measured job lifecycle status</small></div><div class="metric"><b>Output</b><small>Linked only after an MP4 is produced</small></div></div>
+        <p class="tiny footer">The 14B checkpoint and preprocessing assets are not bundled. Configure the GPU worker per <code>backend/README.md</code>. No inference success is reported unless the upstream process produces a video.</p>
+      </aside>
+    </div>
+  </main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const api = $('apiUrl');
+  const params = new URLSearchParams(location.search);
+  api.value = params.get('api') || localStorage.getItem('facestudio-api') || 'http://localhost:8000';
+  let stream = null, recorder = null, chunks = [], pollTimer = null;
+  const base = () => api.value.trim().replace(/\/$/, '');
+  async function checkEngine() {
+    localStorage.setItem('facestudio-api', base());
+    $('enginePill').className = 'pill'; $('enginePill').textContent = 'Checking';
+    try {
+      const r = await fetch(`${base()}/api/wan/capabilities`); if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const data = await r.json(); $('engineNote').textContent = `${data.accelerator}. ${data.note}`;
+      $('enginePill').textContent = data.configured && data.cuda_available ? 'Configured · CUDA' : data.configured ? 'Configured · check accelerator' : 'Not configured';
+      $('enginePill').className = data.configured && data.cuda_available ? 'pill ok' : 'pill';
+      $('message').textContent = data.configured ? 'Backend responds. Submit to run the real model; no model is loaded until a job begins.' : 'Backend responds, but Wan repository/checkpoint is missing. Configure it before submitting.';
+    } catch (e) { $('engineNote').textContent = `Backend not reachable: ${e.message}. Start FastAPI and check CORS settings.`; $('enginePill').textContent = 'Offline'; $('enginePill').className = 'pill bad'; $('message').textContent = 'Inference service unavailable; jobs cannot run.'; }
+  }
+  api.addEventListener('change', checkEngine);
+  $('cameraStart').onclick = async () => { try { stream = await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720}},audio:true}); $('cameraPreview').srcObject=stream; $('recordStart').disabled=false; $('cameraStart').textContent='Camera active'; } catch(e) {$('message').textContent=`Camera unavailable: ${e.message}`;} };
+  $('recordStart').onclick = () => { if (!stream) return; chunks=[]; const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(MediaRecorder.isTypeSupported); recorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined); recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)}; recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType||'video/webm'});const ext=blob.type.includes('mp4')?'mp4':'webm';const file=new File([blob],`camera-source.${ext}`,{type:blob.type});const dt=new DataTransfer();dt.items.add(file);$('videoFile').files=dt.files;$('message').textContent='Recorded camera video is ready as the source.';}; recorder.start(500); $('recordStart').classList.add('hidden');$('recordStop').classList.remove('hidden'); };
+  $('recordStop').onclick=()=>{recorder?.stop();$('recordStop').classList.add('hidden');$('recordStart').classList.remove('hidden');};
+  async function poll(id) { try { const r=await fetch(`${base()}/api/wan/jobs/${id}`);const j=await r.json();if(!r.ok)throw new Error(j.detail||`HTTP ${r.status}`);$('jobStage').textContent=j.stage||j.status;$('jobPill').textContent=j.status;$('jobPill').className=`pill ${j.status==='succeeded'?'ok':j.status==='failed'?'bad':''}`;$('jobError').textContent=j.error||'';$('jobBar').classList.toggle('hidden',j.status==='succeeded'||j.status==='failed');if(j.status==='succeeded'&&j.output_url){const url=base()+j.output_url;$('resultVideo').src=url;$('resultVideo').classList.remove('hidden');$('download').href=url;$('download').classList.remove('hidden');}if(j.status==='failed'||j.status==='succeeded'){clearInterval(pollTimer);pollTimer=null;return;}}catch(e){$('jobError').textContent=`Status polling failed: ${e.message}`;clearInterval(pollTimer);pollTimer=null;} }
+  $('submit').onclick=async()=>{const v=$('videoFile').files[0],ref=$('referenceFile').files[0];if(!v||!ref){$('message').textContent='Choose both a source video and a reference image.';return;}const button=$('submit');button.disabled=true;$('message').textContent='Uploading files and creating job…';$('jobBox').classList.remove('hidden');$('jobError').textContent='';$('resultVideo').classList.add('hidden');$('download').classList.add('hidden');$('jobPill').textContent='Uploading';$('jobBar').classList.remove('hidden');try{const fd=new FormData();fd.append('video',v);fd.append('reference',ref);fd.append('mode',document.querySelector('input[name="mode"]:checked').value);const r=await fetch(`${base()}/api/wan/jobs`,{method:'POST',body:fd});const data=await r.json();if(!r.ok)throw new Error(data.detail||`HTTP ${r.status}`);$('message').textContent=`Job ${data.id} accepted. The UI will reflect actual worker state.`;$('jobPill').textContent=data.status;pollTimer=setInterval(()=>poll(data.id),2000);await poll(data.id);}catch(e){$('jobPill').textContent='Failed';$('jobPill').className='pill bad';$('jobError').textContent=e.message;$('jobBar').classList.add('hidden');$('message').textContent='Could not submit job.';}finally{button.disabled=false;}};
+  window.addEventListener('beforeunload',()=>stream?.getTracks().forEach(t=>t.stop()));checkEngine();
+})();
+</script>
+</body>
+</html>
